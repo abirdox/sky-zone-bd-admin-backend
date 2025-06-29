@@ -1,0 +1,153 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(uuid())
+  firstName     String?
+  lastName      String?
+  userName      String    @unique
+  email         String    @unique
+  password      String
+  emailVerified Boolean   @default(true)
+  isActive      Boolean   @default(true)
+  isAllowed     Boolean   @default(true)
+  isDeleted     Boolean   @default(false)
+  deletedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model ProductCategory {
+  id        String            @id @default(uuid())
+  name      String
+  parentId  String? // self-relation
+  parent    ProductCategory?  @relation("CategoryParent", fields: [parentId], references: [id])
+  children  ProductCategory[] @relation("CategoryParent")
+  products  Product[]
+  isDeleted Boolean           @default(false)
+  deletedAt DateTime?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+}
+
+model Product {
+  id              String           @id @default(uuid())
+  name            String
+  sku             String           @unique
+  categoryId      String?
+  category        ProductCategory? @relation(fields: [categoryId], references: [id])
+  parentGroupId   String? // for grouping
+  parentGroup     Product?         @relation("ProductGroup", fields: [parentGroupId], references: [id])
+  groupedProducts Product[]        @relation("ProductGroup")
+  isActive        Boolean          @default(true)
+  isAllowed       Boolean          @default(true)
+  isDeleted       Boolean          @default(false)
+  deletedAt       DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  Variant         Variant[]
+
+  @@index([name])
+}
+
+model Variant {
+  id         String    @id @default(uuid())
+  productId  String
+  product    Product   @relation(fields: [productId], references: [id])
+  attributes Json // e.g., { size: "M", color: "Red" }
+  isActive   Boolean   @default(true)
+  isAllowed  Boolean   @default(true)
+  isDeleted  Boolean   @default(false)
+  deletedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  Stock      Stock[]
+}
+
+model Warehouse {
+  id        String    @id @default(uuid())
+  name      String
+  location  String? // Address or description
+  contact   String? // Phone or email
+  capacity  Int? // Optional max capacity (units)
+  isActive  Boolean   @default(true)
+  isAllowed Boolean   @default(true)
+  isDeleted Boolean   @default(false)
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  Stock     Stock[]
+}
+
+model Batch {
+  id              String    @id @default(uuid())
+  batchNumber     String // Unique batch or lot number
+  manufactureDate DateTime?
+  expiryDate      DateTime?
+  isActive        Boolean   @default(true)
+  isAllowed       Boolean   @default(true)
+  isDeleted       Boolean   @default(false)
+  deletedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  Stock           Stock[]
+}
+
+model Lot {
+  id        String    @id @default(uuid())
+  lotNumber String // Unique lot identifier
+  isActive  Boolean   @default(true)
+  isAllowed Boolean   @default(true)
+  isDeleted Boolean   @default(false)
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  Stock     Stock[]
+}
+
+enum StockType {
+  PURCHASE_IN // Stock added via purchase order
+  RETURN_IN // Stock returned from customer
+  ADJUSTMENT_IN // Stock added by manual adjustment
+  SALE_OUT // Stock sold to customer
+  DAMAGE_OUT // Stock lost/damaged
+  TRANSFER_IN // Stock received from another warehouse
+  TRANSFER_OUT // Stock sent to another warehouse
+  ADJUSTMENT_OUT // Stock reduced by manual adjustment
+}
+
+model Stock {
+  id               String    @id @default(uuid())
+  productVariantId String
+  productVariant   Variant   @relation(fields: [productVariantId], references: [id])
+  warehouseId      String
+  warehouse        Warehouse @relation(fields: [warehouseId], references: [id])
+  lotId            String? // Optional lot tracking
+  lot              Lot?      @relation(fields: [lotId], references: [id])
+  batchId          String? // Optional batch tracking
+  batch            Batch?    @relation(fields: [batchId], references: [id])
+  stockType        StockType
+  note             String?
+  quantity         Int       @default(0)
+  isActive         Boolean   @default(true)
+  isAllowed        Boolean   @default(true)
+  isDeleted        Boolean   @default(false)
+  deletedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([stockType, warehouseId])
+}
